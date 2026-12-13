@@ -216,6 +216,11 @@ the environment or from `.env`, and passes the token into the container as
 `CLAUDE_CODE_OAUTH_TOKEN`. To let the loop run unattended, allowlist the
 `ask_operator` tool.
 
+B runs on the `sonnet` model, pinned in `entrypoint.sh`. To give B your own
+lecture notes, drop plain-text files into `operator_sandbox/notes/` and rebuild
+the image. They are baked into the container and appended to B's prompt; the
+folder is gitignored so your notes stay local.
+
 ## How it works
 
 Claude Code starts the server as a child process and talks to it over stdio. Each tool makes
