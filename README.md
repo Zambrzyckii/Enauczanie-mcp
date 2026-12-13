@@ -23,9 +23,19 @@ Tools:
 - Grades: `get_grades` (final grades, or the grade items of one course).
 - Forums: `get_forum_discussions` (announcements are forums of type `news`),
   `get_discussion_posts`.
-- Exercises: `get_quiz_review` (finished attempts with chosen and correct answers),
-  `get_h5p_content` (text of H5P exercises).
+- Quizzes: `list_quizzes` (a course's quizzes with times, limits and grade), `get_quiz_attempts`
+  (your attempts at one, finished and in progress), `get_quiz_review` (finished attempts with chosen
+  and correct answers).
+- Exercises: `get_h5p_content` (text of H5P exercises), `get_h5p_attempts` (your own attempts at an H5P
+  exercise, with the answers of one attempt next to the correct ones).
 - What is new: `get_recent_changes`, `get_notifications`.
+- Calendar: `get_calendar` (assignment due dates, quiz opening and closing times and any course, group or
+  personal events in a time window).
+- People: `get_my_groups` (the groups you belong to, per course) and `get_course_teachers` (the course
+  contacts with role and e-mail). Moodle gives students no list of the other participants or of all groups,
+  so classmates and group members are not available.
+- Messages: `get_conversations` (your Moodle chats, newest first) and `get_conversation_messages` (the latest
+  messages of one chat). Read only: nothing is sent and nothing is marked as read.
 - Write mode only: `save_assignment_submission`, `submit_assignment`, `remove_submission`,
   `list_group_choices`, `join_group`, `leave_group`, `list_vote_options`, `submit_vote`,
   `get_survey`, `submit_survey`, `get_quiz_survey`, `next_quiz_page`, `submit_quiz_survey`,
@@ -133,7 +143,8 @@ echo "ENAUCZANIE_ALLOW_WRITE=1" >> .env
   `get_quiz_survey` continues an attempt already in progress. `submit_quiz_survey` first saves
   the answers and checks that the attempt shows each one, and only then finishes the attempt.
   They handle questions with one answer (true/false too), with several answers, with a short
-  text and essays. Other question types are answered in the browser. A quiz is not anonymous,
+  text, essays and multianswer (cloze) questions, one answer per sub-question. Other question
+  types are answered in the browser. A quiz is not anonymous,
   so the teacher sees your name with the answers.
 - A quiz with sequential navigation shows one page at a time and never goes back. There
   `get_quiz_survey` shows only the current page, with its number, the time left and a warning
