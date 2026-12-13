@@ -2,7 +2,9 @@ import json
 import zipfile
 from pathlib import Path
 
-from .formatting import html_to_text
+from .formatting import compact, cut, format_datetime, html_to_text
+
+QUESTION_LIMIT = 1_500
 
 # Keys whose string values carry exercise content; everything else in content.json is UI text or metadata.
 CONTENT_KEYS = frozenset(
@@ -67,3 +69,47 @@ def flatten_content(content: dict) -> list[dict]:
 
     walk(content, "", "")
     return items
+
+
+def _score(entry: dict) -> str | None:
+    return f"{entry['rawscore']}/{entry['maxscore']}" if entry.get("maxscore") else None
+
+
+def summarize_h5p_attempt(attempt: dict) -> dict:
+    success = attempt.get("success")
+    return compact(
+        {
+            "number": attempt.get("attempt"),
+            "date": format_datetime(attempt.get("timecreated")),
+            "score": _score(attempt),
+            "duration_s": attempt.get("duration"),
+            "completed": bool(attempt.get("completion")),
+            "passed": None if success is None else bool(success),
+        }
+    )
+
+
+def _summarize_answer(option: dict) -> dict:
+    correct = option.get("correctanswer") or {}
+    given = option.get("useranswer") or {}
+    return compact(
+        {
+            "item": html_to_text(option.get("description", ""), 200),
+            "correct_answer": correct.get("answer"),
+            "your_answer": given.get("answer"),
+            "result": "correct" if given.get("correct") else "incorrect" if given.get("incorrect") else None,
+        }
+    )
+
+
+def summarize_h5p_result(result: dict) -> dict:
+    question, truncated = cut(html_to_text(result.get("description", ""), None), QUESTION_LIMIT)
+    return compact(
+        {
+            "type": result.get("interactiontype"),
+            "question": question,
+            "question_truncated": truncated or None,
+            "score": _score(result),
+            "answers": [_summarize_answer(o) for o in result.get("options") or []],
+        }
+    )
