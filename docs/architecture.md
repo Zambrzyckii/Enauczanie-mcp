@@ -7,7 +7,7 @@ optional operator sandbox is a second, separate server next to it.
 ## Overview
 
 ```mermaid
-flowchart LR
+flowchart TB
     you(["You"]) <-->|"chat"| cc["Claude Code"]
 
     subgraph mcp ["enauczanie MCP server"]
@@ -17,7 +17,7 @@ flowchart LR
 
     subgraph sandbox ["Operator sandbox, optional"]
         bridge["Bridge<br/>ask_operator"]
-        container["Docker container<br/>claude -p on sonnet<br/>no tools, no mounts, no Moodle token"]
+        container["Docker container<br/>claude -p on sonnet<br/>no tools, no mounts,<br/>no Moodle token"]
         bridge <-->|"docker run -i"| container
     end
 
@@ -25,13 +25,12 @@ flowchart LR
     cc <-->|"stdio"| bridge
     mcp -->|"HTTPS, web service token"| moodle[("eNauczanie PG<br/>Moodle web service")]
     container -.->|"HTTPS"| api["Claude API"]
-    gettoken["get_token.py"] -->|"writes"| env[".env"]
-    env -.->|"settings"| mcp
-    env -.->|"OPERATOR_* settings"| bridge
 ```
 
-Solid lines are calls. Dotted lines are configuration or the container's own connection to
-its API. Only the enauczanie server uses the Moodle token.
+Solid lines are calls between processes. The dotted line is the container's own connection
+to its API. Only the enauczanie server uses the Moodle token. Both servers read their
+settings from the environment and from `.env`, see [Setup](setup.md#settings) and
+[Operator sandbox](operator-sandbox.md#settings).
 
 ## What happens on a call
 
