@@ -7,6 +7,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from .assignments import assignment_deadline, summarize_assignment, summarize_status
+from .calendar_events import summarize_calendar_event
 from .config import Settings, load_settings
 from .formatting import (
     build_course_tree,
@@ -22,11 +23,11 @@ from .formatting import (
     summarize_files,
     within_budget,
 )
-from .calendar_events import summarize_calendar_event
 from .forums import summarize_discussion, summarize_forum, summarize_post
 from .grades import summarize_course_grade, summarize_grade_item
 from .h5p import flatten_content, read_package, summarize_h5p_attempt, summarize_h5p_result
 from .moodle_client import MoodleApiError, MoodleClient
+from .people import summarize_group, summarize_teacher
 from .quizzes import quiz_deadline, summarize_attempt, summarize_question
 from .updates import summarize_change, summarize_notification
 
@@ -35,6 +36,7 @@ MAX_H5P_CHARS = 20_000
 MAX_TEXT_CHARS = 20_000
 MAX_CHANGES = 100
 MAX_EVENTS = 100
+MAX_CONTACTS = 20
 _HINTS = {
     "invalidtoken": " Run get_token.py to obtain a new token.",
     "nopermissions": " The account has no access to this item.",
@@ -52,7 +54,7 @@ server = MCPServer(
         "submission, grade and feedback. get_grades shows final grades or the grade items of one course. "
         "get_forum_discussions lists announcements (forum type news) and threads, get_discussion_posts the replies. "
         "get_quiz_review shows a finished quiz attempt, get_h5p_content the text of an H5P exercise, get_h5p_attempts the user's own attempts at it and their results. "
-        "get_recent_changes and get_notifications answer what is new, get_calendar lists calendar events. Without ENAUCZANIE_ALLOW_WRITE=1 nothing is "
+        "get_recent_changes and get_notifications answer what is new, get_calendar lists calendar events, get_my_groups the user's groups and get_course_teachers the teachers of a course. Without ENAUCZANIE_ALLOW_WRITE=1 nothing is "
         "ever written to Moodle. With it, tools marked WRITE work like the student's buttons: saving, submitting and "
         "removing assignment submissions, group sign-ups, polls, quizzes (get_quiz_survey, then submit_quiz_survey; "
         "with sequential navigation next_quiz_page answers one page at a time and moves on), "
@@ -245,6 +247,50 @@ def get_calendar(days_ahead: int = 30, days_back: int = 0, course_id: int | None
     result = {"events": ordered[:MAX_EVENTS]}
     if len(ordered) > MAX_EVENTS:
         result["omitted"] = len(ordered) - MAX_EVENTS
+    return result
+
+
+@server.tool()
+@_moodle_tool
+def get_my_groups(course_id: int | None = None) -> dict:
+    """List the groups the user belongs to (group id and name), per course, for one course or for every course that
+    has any. Moodle gives students neither the members of a group nor the list of all groups of a course."""
+    courses = [c for c in _client().call("core_enrol_get_users_courses", userid=_userid()) if course_id in (None, c["id"])]
+    if course_id is not None and not courses:
+        raise ToolError(f"Course {course_id} is not among the user's courses")
+    replies = _client().call_many(
+        [("core_group_get_course_user_groups", {"courseid": c["id"], "userid": _userid()}) for c in courses]
+    )
+    if replies and all(isinstance(r, MoodleApiError) for r in replies):
+        raise _tool_error(replies[0])
+    result, warnings = [], []
+    for course, reply in zip(courses, replies):
+        if isinstance(reply, MoodleApiError):
+            warnings.append(f"{course['shortname']}: Moodle error {reply.errorcode}")
+        elif reply["groups"]:
+            groups = [summarize_group(g) for g in reply["groups"]]
+            result.append({"course_id": course["id"], "course": course["shortname"], "groups": groups})
+    return {"courses": result, **({"warnings": warnings} if warnings else {})}
+
+
+@server.tool()
+@_moodle_tool
+def get_course_teachers(course_id: int) -> dict:
+    """Return the contacts Moodle lists for a course (course_id from list_courses), that is its teachers, with role
+    and e-mail. Moodle gives students no list of the other participants, so classmates are not available."""
+    courses = _client().call("core_course_get_courses_by_field", field="id", value=course_id)["courses"]
+    if not courses:
+        raise ToolError(f"No course {course_id}")
+    contacts = courses[0].get("contacts") or []
+    shown = contacts[:MAX_CONTACTS]
+    params = {}
+    for index, contact in enumerate(shown):
+        params[f"userlist[{index}][userid]"] = contact["id"]
+        params[f"userlist[{index}][courseid]"] = course_id
+    profiles = {p["id"]: p for p in _client().call("core_user_get_course_user_profiles", **params)} if shown else {}
+    result = {"teachers": [summarize_teacher(c, profiles.get(c["id"], {})) for c in shown]}
+    if len(contacts) > MAX_CONTACTS:
+        result["omitted"] = len(contacts) - MAX_CONTACTS
     return result
 
 

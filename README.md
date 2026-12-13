@@ -29,6 +29,9 @@ Tools:
 - What is new: `get_recent_changes`, `get_notifications`.
 - Calendar: `get_calendar` (assignment due dates, quiz opening and closing times and any course, group or
   personal events in a time window).
+- People: `get_my_groups` (the groups you belong to, per course) and `get_course_teachers` (the course
+  contacts with role and e-mail). Moodle gives students no list of the other participants or of all groups,
+  so classmates and group members are not available.
 - Write mode only: `save_assignment_submission`, `submit_assignment`, `remove_submission`,
   `list_group_choices`, `join_group`, `leave_group`, `list_vote_options`, `submit_vote`,
   `get_survey`, `submit_survey`, `get_quiz_survey`, `next_quiz_page`, `submit_quiz_survey`,

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - `get_h5p_attempts` lists the user's own attempts at an H5P exercise with score, date and duration, and with `attempt` returns that attempt's results question by question, each answer next to the correct one.
 - `get_calendar` lists calendar events in a time window, soonest first: assignment due dates, quiz opening and closing times and course, group or personal events, for every course or one.
+- `get_my_groups` lists the groups the user belongs to, per course, and `get_course_teachers` returns the course contacts with role and e-mail. Moodle PG denies students the list of participants and of all groups of a course, so those are not offered.
 
 ### Changed
 - `get_token.py` keeps the other lines of `.env`, such as `ENAUCZANIE_ALLOW_WRITE`, when it stores a new token.
