@@ -27,6 +27,8 @@ Tools:
   `get_h5p_content` (text of H5P exercises), `get_h5p_attempts` (your own attempts at an H5P
   exercise, with the answers of one attempt next to the correct ones).
 - What is new: `get_recent_changes`, `get_notifications`.
+- Calendar: `get_calendar` (assignment due dates, quiz opening and closing times and any course, group or
+  personal events in a time window).
 - Write mode only: `save_assignment_submission`, `submit_assignment`, `remove_submission`,
   `list_group_choices`, `join_group`, `leave_group`, `list_vote_options`, `submit_vote`,
   `get_survey`, `submit_survey`, `get_quiz_survey`, `next_quiz_page`, `submit_quiz_survey`,

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `next_quiz_page` answers quizzes with sequential navigation one page at a time, with the page number and the time left.
 
 - `get_h5p_attempts` lists the user's own attempts at an H5P exercise with score, date and duration, and with `attempt` returns that attempt's results question by question, each answer next to the correct one.
+- `get_calendar` lists calendar events in a time window, soonest first: assignment due dates, quiz opening and closing times and course, group or personal events, for every course or one.
 
 ### Changed
 - `get_token.py` keeps the other lines of `.env`, such as `ENAUCZANIE_ALLOW_WRITE`, when it stores a new token.

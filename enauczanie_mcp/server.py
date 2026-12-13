@@ -22,6 +22,7 @@ from .formatting import (
     summarize_files,
     within_budget,
 )
+from .calendar_events import summarize_calendar_event
 from .forums import summarize_discussion, summarize_forum, summarize_post
 from .grades import summarize_course_grade, summarize_grade_item
 from .h5p import flatten_content, read_package, summarize_h5p_attempt, summarize_h5p_result
@@ -33,6 +34,7 @@ MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
 MAX_H5P_CHARS = 20_000
 MAX_TEXT_CHARS = 20_000
 MAX_CHANGES = 100
+MAX_EVENTS = 100
 _HINTS = {
     "invalidtoken": " Run get_token.py to obtain a new token.",
     "nopermissions": " The account has no access to this item.",
@@ -50,7 +52,7 @@ server = MCPServer(
         "submission, grade and feedback. get_grades shows final grades or the grade items of one course. "
         "get_forum_discussions lists announcements (forum type news) and threads, get_discussion_posts the replies. "
         "get_quiz_review shows a finished quiz attempt, get_h5p_content the text of an H5P exercise, get_h5p_attempts the user's own attempts at it and their results. "
-        "get_recent_changes and get_notifications answer what is new. Without ENAUCZANIE_ALLOW_WRITE=1 nothing is "
+        "get_recent_changes and get_notifications answer what is new, get_calendar lists calendar events. Without ENAUCZANIE_ALLOW_WRITE=1 nothing is "
         "ever written to Moodle. With it, tools marked WRITE work like the student's buttons: saving, submitting and "
         "removing assignment submissions, group sign-ups, polls, quizzes (get_quiz_survey, then submit_quiz_survey; "
         "with sequential navigation next_quiz_page answers one page at a time and moves on), "
@@ -219,6 +221,31 @@ def list_deadlines(days_ahead: int = 14, days_back: int = 1) -> dict:
     deadlines = [assignment_deadline(a, c) for c in assignments["courses"] for a in c["assignments"]]
     deadlines += [quiz_deadline(q, course_names) for q in quizzes]
     return {"deadlines": [d for ts, d in sorted(deadlines, key=lambda x: x[0]) if ts and start <= ts <= end]}
+
+
+@server.tool()
+@_moodle_tool
+def get_calendar(days_ahead: int = 30, days_back: int = 0, course_id: int | None = None) -> dict:
+    """List calendar events from days_back days ago to days_ahead days ahead, soonest first: assignment due dates,
+    quiz opening and closing times and any course, group or personal events. Without course_id every course counts.
+    kind is the event type (due, open, close, course, group, user, site); list_deadlines has deadlines only."""
+    now = time.time()
+    courses = _client().call("core_enrol_get_users_courses", userid=_userid())
+    names = {c["id"]: c["shortname"] for c in courses}
+    params = {
+        "options[userevents]": 1,
+        "options[siteevents]": 1,
+        "options[timestart]": int(now - clamp(days_back, 0, 365) * 86400),
+        "options[timeend]": int(now + clamp(days_ahead, 0, 365) * 86400),
+    }
+    for index, cid in enumerate([course_id] if course_id is not None else names):
+        params[f"events[courseids][{index}]"] = cid
+    events = _client().call("core_calendar_get_calendar_events", **params)["events"]
+    ordered = [event for _, event in sorted((summarize_calendar_event(e, names) for e in events), key=lambda x: x[0])]
+    result = {"events": ordered[:MAX_EVENTS]}
+    if len(ordered) > MAX_EVENTS:
+        result["omitted"] = len(ordered) - MAX_EVENTS
+    return result
 
 
 @server.tool()
