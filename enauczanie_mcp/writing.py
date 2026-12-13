@@ -695,6 +695,23 @@ def _quiz_answer_data(slot: int, form: dict, answer) -> dict:
     if form["kind"] in ("none", "unsupported"):
         raise ToolError(f"Question {slot} takes no answer here; the user answers it in the browser if it has one")
     data = dict(form["hidden"])
+    if form["kind"] == "multi":
+        if not isinstance(answer, list) or len(answer) != len(form["parts"]):
+            raise ToolError(
+                f"Question {slot}: answer with a list of {len(form['parts'])} answers, one per sub-question"
+            )
+        for part, given in zip(form["parts"], answer):
+            if given in (None, ""):
+                continue
+            where = f"Question {slot} sub-question '{part['label'] or part['name']}'"
+            if part["kind"] == "one":
+                chosen = _chosen_options(where, given, False, len(part["options"]))
+                data[part["name"]] = part["options"][chosen[0] - 1]["value"]
+            elif isinstance(given, list):
+                raise ToolError(f"{where}: answer with a text")
+            else:
+                data[part["name"]] = str(given)
+        return data
     if form["kind"] == "text":
         if isinstance(answer, list):
             raise ToolError(f"Question {slot}: answer with a text")
@@ -714,6 +731,17 @@ def _quiz_answer_data(slot: int, form: dict, answer) -> dict:
 def _answer_kept(form: dict, data: dict) -> bool:
     """Whether the re-read question shows the answer that was sent. Its state alone does not tell: under immediate
     feedback and interactive behaviours a saved answer stays "not yet answered" until it is checked."""
+    if form["kind"] == "multi":
+        for part in form["parts"]:
+            sent = data.get(part["name"])
+            if sent is None:
+                continue
+            if part["kind"] == "one":
+                if not any(option["checked"] and option["value"] == sent for option in part["options"]):
+                    return False
+            elif not part.get("current"):
+                return False
+        return True
     if form["kind"] == "one":
         return any(option["checked"] and option["value"] == data.get(form["name"]) for option in form["options"])
     if form["kind"] == "several":
@@ -759,7 +787,7 @@ def _save_answers(attempt_id: int, answers: dict, data: dict, page: int | None) 
 @server.tool()
 @_moodle_tool
 def next_quiz_page(
-    course_id: int, module_id: int, answers: dict[int, int | str | list[int]], skip_unsupported: bool = False
+    course_id: int, module_id: int, answers: dict[int, int | str | list[int | str | None]], skip_unsupported: bool = False
 ) -> dict:
     """WRITE: in a quiz with sequential navigation, save the answers to the current page from get_quiz_survey and
     move on, like its "Next page" button, showing the questions of the next page. Moving on cannot be undone. It
@@ -808,6 +836,24 @@ def next_quiz_page(
     return compact(result)
 
 
+def _shown_answer(form: dict, answer) -> str:
+    if form["kind"] == "text":
+        return str(answer)
+    if form["kind"] == "multi":
+        shown = []
+        for part, given in zip(form["parts"], answer if isinstance(answer, list) else []):
+            if given in (None, ""):
+                continue
+            if part["kind"] == "one" and str(given).isdigit() and 1 <= int(given) <= len(part["options"]):
+                text = part["options"][int(given) - 1]["label"]
+            else:
+                text = str(given)
+            shown.append(f"{part['label'] or part['name']}: {text}")
+        return "; ".join(shown)
+    chosen = answer if isinstance(answer, list) else [answer]
+    return ", ".join(form["options"][int(n) - 1]["label"] for n in chosen)
+
+
 def _quiz_survey_preview(
     quiz: dict, questions: dict[int, tuple[dict, dict]], answers: dict, unseen_pages: int = 0
 ) -> list[str]:
@@ -817,9 +863,7 @@ def _quiz_survey_preview(
     ]
     for slot, answer in answers.items():
         question, form = questions[slot]
-        chosen = answer if isinstance(answer, list) else [answer]
-        shown = str(answer) if form["kind"] == "text" else ", ".join(form["options"][int(n) - 1]["label"] for n in chosen)
-        lines.append(f"{question.get('number') or slot}. {cut(form['text'], 80)[0]}: {shown}")
+        lines.append(f"{question.get('number') or slot}. {cut(form['text'], 80)[0]}: {_shown_answer(form, answer)}")
     left = [slot for slot, (_, form) in questions.items() if slot not in answers and form["kind"] != "none"]
     if left:
         numbers = ", ".join(str(questions[slot][0].get("number") or slot) for slot in left)
@@ -833,12 +877,13 @@ def _quiz_survey_preview(
 @server.tool()
 @_moodle_tool
 def submit_quiz_survey(
-    course_id: int, module_id: int, answers: dict[int, int | str | list[int]], confirm: bool = False
+    course_id: int, module_id: int, answers: dict[int, int | str | list[int | str | None]], confirm: bool = False
 ) -> dict:
     """WRITE: answer and send a quiz, with or without marks, like its "Submit all and finish" button. answers maps
-    question from get_quiz_survey to one option number, a list of option numbers or a text, all given by the user.
-    Without confirm=true nothing is saved or sent and the error lists the answers for the user to approve. In a quiz
-    with sequential navigation it answers only the current page, and the pages after it stay empty."""
+    question from get_quiz_survey to one option number, a list of option numbers, a list of answers (one per
+    sub-question of a multianswer question) or a text, all given by the user. Without confirm=true nothing is saved
+    or sent and the error lists the answers for the user to approve. In a quiz with sequential navigation it answers
+    only the current page, and the pages after it stay empty."""
     quiz = _survey_quiz(course_id, module_id)
     attempt = _unfinished_attempt(quiz)
     if not attempt:

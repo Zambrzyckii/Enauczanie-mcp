@@ -143,7 +143,8 @@ echo "ENAUCZANIE_ALLOW_WRITE=1" >> .env
   `get_quiz_survey` continues an attempt already in progress. `submit_quiz_survey` first saves
   the answers and checks that the attempt shows each one, and only then finishes the attempt.
   They handle questions with one answer (true/false too), with several answers, with a short
-  text and essays. Other question types are answered in the browser. A quiz is not anonymous,
+  text, essays and multianswer (cloze) questions, one answer per sub-question. Other question
+  types are answered in the browser. A quiz is not anonymous,
   so the teacher sees your name with the answers.
 - A quiz with sequential navigation shows one page at a time and never goes back. There
   `get_quiz_survey` shows only the current page, with its number, the time left and a warning
