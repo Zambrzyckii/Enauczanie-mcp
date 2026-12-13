@@ -4,7 +4,7 @@
 
 **Goal:** Add a self-contained operator sandbox: a blind headless Claude agent in Docker that answers questions from the enauczanie session, exposed through a small MCP server with one `ask_operator` tool.
 
-**Architecture:** A separate `operator/` directory holds image B (Dockerfile, entrypoint, blind system prompt) and a one-tool MCP server. The server runs `docker run --rm -i <image>` with the question on stdin and returns stdout. Neither the prompt nor the tool description mentions Moodle, language models or the other agent, so each side treats the other as a human.
+**Architecture:** A separate `operator_sandbox/` directory holds image B (Dockerfile, entrypoint, blind system prompt) and a one-tool MCP server. The server runs `docker run --rm -i <image>` with the question on stdin and returns stdout. Neither the prompt nor the tool description mentions Moodle, language models or the other agent, so each side treats the other as a human.
 
 **Tech Stack:** Python 3.10+ with `mcp==2.3.0` (already a dependency), Docker, headless Claude Code CLI (`claude -p`), `unittest` (the repo's test runner).
 
@@ -12,7 +12,8 @@
 
 ## Global Constraints
 
-- Do not touch `enauczanie_mcp/` or the existing server. Everything new lives under `operator/`.
+- Do not touch `enauczanie_mcp/` or the existing server. Everything new lives under `operator_sandbox/`.
+- The directory is named `operator_sandbox` (not `operator`) so it does not shadow the Python standard-library `operator` module.
 - Code, comments, file names and commits are English only.
 - No new pip packages. Reuse `mcp==2.3.0`.
 - The auth token for B is minted by the user with `claude setup-token`, never extracted from `~/.claude` by the implementer. The token and `.env` are never committed.
@@ -34,13 +35,13 @@ These are the failure modes the spec implies that a person would hit first. Each
 ### Task 1: Operator prompt and image B
 
 **Files:**
-- Create: `operator/operator_prompt.txt`
-- Create: `operator/entrypoint.sh`
-- Create: `operator/Dockerfile`
+- Create: `operator_sandbox/operator_prompt.txt`
+- Create: `operator_sandbox/entrypoint.sh`
+- Create: `operator_sandbox/Dockerfile`
 - Test: `tests/test_operator_prompt.py`
 
 **Interfaces:**
-- Produces: image B, built from `operator/Dockerfile` as `operator-sandbox:latest`, which reads a message from stdin and prints the operator's answer on stdout. Later tasks run it as `docker run --rm -i operator-sandbox`.
+- Produces: image B, built from `operator_sandbox/Dockerfile` as `operator-sandbox:latest`, which reads a message from stdin and prints the operator's answer on stdout. Later tasks run it as `docker run --rm -i operator-sandbox`.
 
 - [ ] **Step 1: Write the failing prompt test**
 
@@ -50,7 +51,7 @@ Create `tests/test_operator_prompt.py` in the repo's `unittest` style:
 import unittest
 from pathlib import Path
 
-PROMPT = Path(__file__).resolve().parent.parent / "operator" / "operator_prompt.txt"
+PROMPT = Path(__file__).resolve().parent.parent / "operator_sandbox" / "operator_prompt.txt"
 
 FORBIDDEN = [
     "moodle", "enauczanie", "llm", "language model", "artificial intelligence",
@@ -78,9 +79,9 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run the test to see it fail**
 
 Run: `.venv/bin/python -m unittest tests.test_operator_prompt`
-Expected: FAIL with `FileNotFoundError`, because `operator/operator_prompt.txt` does not exist.
+Expected: FAIL with `FileNotFoundError`, because `operator_sandbox/operator_prompt.txt` does not exist.
 
-- [ ] **Step 3: Write `operator/operator_prompt.txt`**
+- [ ] **Step 3: Write `operator_sandbox/operator_prompt.txt`**
 
 Write a short operator persona with no word from `FORBIDDEN`. It must read as a human operator helping a student:
 
@@ -96,7 +97,7 @@ that look correct. You see only the student's messages and have no other context
 Run: `.venv/bin/python -m unittest tests.test_operator_prompt`
 Expected: PASS.
 
-- [ ] **Step 5: Write `operator/entrypoint.sh`**
+- [ ] **Step 5: Write `operator_sandbox/entrypoint.sh`**
 
 ```sh
 #!/bin/sh
@@ -108,7 +109,7 @@ exec claude -p \
   "$message"
 ```
 
-- [ ] **Step 6: Write `operator/Dockerfile`**
+- [ ] **Step 6: Write `operator_sandbox/Dockerfile`**
 
 ```dockerfile
 FROM node:22-slim
@@ -123,7 +124,7 @@ ENTRYPOINT ["/app/entrypoint.sh"]
 - [ ] **Step 7: Commit**
 
 ```bash
-git add operator/operator_prompt.txt operator/entrypoint.sh operator/Dockerfile tests/test_operator_prompt.py
+git add operator_sandbox/operator_prompt.txt operator_sandbox/entrypoint.sh operator_sandbox/Dockerfile tests/test_operator_prompt.py
 git commit -m "Add operator sandbox image"
 ```
 
@@ -132,12 +133,13 @@ git commit -m "Add operator sandbox image"
 ### Task 2: The ask_operator bridge
 
 **Files:**
-- Create: `operator/bridge.py`
+- Create: `operator_sandbox/__init__.py` (empty, makes the directory a package)
+- Create: `operator_sandbox/bridge.py`
 - Test: `tests/test_operator_bridge.py`
 
 **Interfaces:**
 - Consumes: the image name `operator-sandbox` from Task 1, the `mcp` SDK (`MCPServer`, `ToolError`).
-- Produces: `ask_operator(message: str) -> str`, registered on an `MCPServer` named `operator`, runnable with `.venv/bin/python operator/bridge.py`. Reads `OPERATOR_IMAGE` (default `operator-sandbox`), `OPERATOR_TOKEN` (default empty) and `OPERATOR_TIMEOUT` (default `300`) from the environment.
+- Produces: `ask_operator(message: str) -> str`, registered on an `MCPServer` named `operator`, runnable with `.venv/bin/python operator_sandbox/bridge.py`. Reads `OPERATOR_IMAGE` (default `operator-sandbox`), `OPERATOR_TOKEN` (default empty) and `OPERATOR_TIMEOUT` (default `300`) from the environment.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -150,7 +152,7 @@ from unittest import mock
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from operator.bridge import _docker_command, ask_operator, server
+from operator_sandbox.bridge import _docker_command, ask_operator, server
 
 
 class DockerCommandTest(unittest.TestCase):
@@ -169,24 +171,24 @@ class DockerCommandTest(unittest.TestCase):
 
 class AskOperatorTest(unittest.TestCase):
     def test_returns_stdout(self):
-        with mock.patch("operator.bridge.subprocess.run") as run:
+        with mock.patch("operator_sandbox.bridge.subprocess.run") as run:
             run.return_value = mock.Mock(returncode=0, stdout="  hello operator  ")
             self.assertEqual(ask_operator("a question"), "hello operator")
             run.assert_called_once()
 
     def test_raises_on_nonzero_exit(self):
-        with mock.patch("operator.bridge.subprocess.run") as run:
+        with mock.patch("operator_sandbox.bridge.subprocess.run") as run:
             run.return_value = mock.Mock(returncode=1, stderr="boom")
             with self.assertRaises(ToolError):
                 ask_operator("a question")
 
     def test_raises_when_docker_is_missing(self):
-        with mock.patch("operator.bridge.subprocess.run", side_effect=FileNotFoundError):
+        with mock.patch("operator_sandbox.bridge.subprocess.run", side_effect=FileNotFoundError):
             with self.assertRaises(ToolError):
                 ask_operator("a question")
 
     def test_raises_on_timeout(self):
-        with mock.patch("operator.bridge.subprocess.run", side_effect=subprocess.TimeoutExpired("x", 1)):
+        with mock.patch("operator_sandbox.bridge.subprocess.run", side_effect=subprocess.TimeoutExpired("x", 1)):
             with self.assertRaises(ToolError):
                 ask_operator("a question")
 
@@ -217,9 +219,9 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run the tests to see them fail**
 
 Run: `.venv/bin/python -m unittest tests.test_operator_bridge`
-Expected: FAIL with `ModuleNotFoundError: No module named 'operator.bridge'`.
+Expected: FAIL with `ModuleNotFoundError: No module named 'operator_sandbox.bridge'`.
 
-- [ ] **Step 3: Write `operator/bridge.py`**
+- [ ] **Step 3: Write `operator_sandbox/bridge.py`**
 
 Implement, reusing the exact signatures the tests pin:
 
@@ -242,7 +244,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add operator/bridge.py tests/test_operator_bridge.py
+git add operator_sandbox/__init__.py operator_sandbox/bridge.py tests/test_operator_bridge.py
 git commit -m "Add operator bridge tool"
 ```
 
@@ -260,11 +262,11 @@ git commit -m "Add operator bridge tool"
 
 - [ ] **Step 1: Ask the user to mint the token**
 
-The user runs `claude setup-token` and stores the token it prints in `.env` as `OPERATOR_TOKEN=...`. The implementer records the exact environment variable name the command says to set, and if it is not `CLAUDE_CODE_OAUTH_TOKEN`, updates the `-e` argument in `operator/bridge.py` to match, then re-runs the Task 2 tests.
+The user runs `claude setup-token` and stores the token it prints in `.env` as `OPERATOR_TOKEN=...`. The implementer records the exact environment variable name the command says to set, and if it is not `CLAUDE_CODE_OAUTH_TOKEN`, updates the `-e` argument in `operator_sandbox/bridge.py` to match, then re-runs the Task 2 tests.
 
 - [ ] **Step 2: Build the image**
 
-Run: `docker build -t operator-sandbox operator/`
+Run: `docker build -t operator-sandbox operator_sandbox/`
 Expected: the build completes and `docker images` lists `operator-sandbox`.
 
 - [ ] **Step 3: Smoke-test the image directly**
