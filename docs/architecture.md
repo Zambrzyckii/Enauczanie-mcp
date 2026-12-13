@@ -27,9 +27,10 @@ flowchart TB
     container -.->|"HTTPS"| api["Claude API"]
 ```
 
-Solid lines are calls between processes. The dotted line is the container's own connection
-to its API. Only the enauczanie server uses the Moodle token. Both servers read their
-settings from the environment and from `.env`, see [Setup](setup.md#settings) and
+Solid lines show the path of a request, from you through Claude Code to Moodle or to the
+container. The dotted line is the container's own connection to its API. Only the
+enauczanie server uses the Moodle token. Both servers read their settings from the
+environment and from `.env`. See [Setup](setup.md#settings) and
 [Operator sandbox](operator-sandbox.md#settings).
 
 ## What happens on a call
