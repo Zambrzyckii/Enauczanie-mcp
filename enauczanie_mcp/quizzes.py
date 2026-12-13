@@ -42,6 +42,23 @@ def summarize_attempt(attempt: dict) -> dict:
     )
 
 
+def summarize_quiz(quiz: dict) -> dict:
+    """The fields of one quiz a student needs to find and open it; attempts 0 counts as unlimited."""
+    timelimit = quiz.get("timelimit")
+    return compact(
+        {
+            "quiz_id": quiz["id"],
+            "module_id": quiz["coursemodule"],
+            "name": strip_multilang(quiz["name"]),
+            "opens": format_datetime(quiz.get("timeopen")),
+            "closes": format_datetime(quiz.get("timeclose")),
+            "time_limit_min": (timelimit // 60) if timelimit else None,
+            "max_grade": quiz.get("grade"),
+            "attempts_allowed": quiz.get("attempts") or None,
+        }
+    )
+
+
 def page_count(attempt: dict) -> int:
     # The layout lists the question slots of each page followed by a 0.
     return attempt.get("layout", "").split(",").count("0")

@@ -23,8 +23,10 @@ Tools:
 - Grades: `get_grades` (final grades, or the grade items of one course).
 - Forums: `get_forum_discussions` (announcements are forums of type `news`),
   `get_discussion_posts`.
-- Exercises: `get_quiz_review` (finished attempts with chosen and correct answers),
-  `get_h5p_content` (text of H5P exercises), `get_h5p_attempts` (your own attempts at an H5P
+- Quizzes: `list_quizzes` (a course's quizzes with times, limits and grade), `get_quiz_attempts`
+  (your attempts at one, finished and in progress), `get_quiz_review` (finished attempts with chosen
+  and correct answers).
+- Exercises: `get_h5p_content` (text of H5P exercises), `get_h5p_attempts` (your own attempts at an H5P
   exercise, with the answers of one attempt next to the correct ones).
 - What is new: `get_recent_changes`, `get_notifications`.
 - Calendar: `get_calendar` (assignment due dates, quiz opening and closing times and any course, group or

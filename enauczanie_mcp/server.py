@@ -29,7 +29,7 @@ from .h5p import flatten_content, read_package, summarize_h5p_attempt, summarize
 from .messages import summarize_conversation, summarize_message
 from .moodle_client import MoodleApiError, MoodleClient
 from .people import summarize_group, summarize_teacher
-from .quizzes import quiz_deadline, summarize_attempt, summarize_question
+from .quizzes import quiz_deadline, summarize_attempt, summarize_question, summarize_quiz
 from .updates import summarize_change, summarize_notification
 
 MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
@@ -54,6 +54,7 @@ server = MCPServer(
         "Homework: list_deadlines across courses, list_assignments per course, get_assignment_status for the "
         "submission, grade and feedback. get_grades shows final grades or the grade items of one course. "
         "get_forum_discussions lists announcements (forum type news) and threads, get_discussion_posts the replies. "
+        "list_quizzes lists the quizzes of a course and get_quiz_attempts the user's attempts at one (finished and in progress); "
         "get_quiz_review shows a finished quiz attempt, get_h5p_content the text of an H5P exercise, get_h5p_attempts the user's own attempts at it and their results. "
         "get_recent_changes and get_notifications answer what is new, get_calendar lists calendar events, get_my_groups the user's groups and get_course_teachers the teachers of a course, get_conversations and get_conversation_messages the user's Moodle messages (read only). Without ENAUCZANIE_ALLOW_WRITE=1 nothing is "
         "ever written to Moodle. With it, tools marked WRITE work like the student's buttons: saving, submitting and "
@@ -416,6 +417,38 @@ def get_discussion_posts(discussion_id: int) -> dict:
     )
     posts, _, truncated = within_budget([summarize_post(p) for p in payload["posts"]], "message", MAX_TEXT_CHARS)
     return {"posts": posts, "truncated": True} if truncated else {"posts": posts}
+
+
+@server.tool()
+@_moodle_tool
+def list_quizzes(course_id: int) -> dict:
+    """List the quizzes of one course (id from list_courses) with opening and closing times, time limit, maximum
+    grade and the number of attempts allowed (absent means unlimited). module_id feeds get_quiz_attempts,
+    get_quiz_review and the quiz write tools."""
+    payload = _client().call("mod_quiz_get_quizzes_by_courses", **{"courseids[0]": course_id})
+    quizzes = payload["quizzes"]
+    if not quizzes and payload.get("warnings"):
+        raise ToolError(payload["warnings"][0].get("message", f"No quizzes for course {course_id}"))
+    return {"quizzes": [summarize_quiz(quiz) for quiz in quizzes]}
+
+
+@server.tool()
+@_moodle_tool
+def get_quiz_attempts(course_id: int, module_id: int) -> dict:
+    """List the user's attempts at a quiz (module_id from get_course_contents), finished and in progress, with their
+    state, number, date and grade. get_quiz_review shows the reviewed questions of a finished attempt."""
+    quizzes = _client().call("mod_quiz_get_quizzes_by_courses", **{"courseids[0]": course_id})["quizzes"]
+    quiz = find(quizzes, "coursemodule", module_id)
+    if not quiz:
+        raise ToolError(f"No quiz with module id {module_id} in course {course_id}")
+    attempts = _client().call("mod_quiz_get_user_attempts", quizid=quiz["id"], status="unfinished")["attempts"]
+    attempts += _client().call("mod_quiz_get_user_attempts", quizid=quiz["id"], status="finished")["attempts"]
+    attempts.sort(key=lambda attempt: attempt.get("attempt", 0))
+    return {
+        "quiz_id": quiz["id"],
+        "name": strip_multilang(quiz["name"]),
+        "attempts": [summarize_attempt(attempt) for attempt in attempts],
+    }
 
 
 @server.tool()
