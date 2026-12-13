@@ -56,7 +56,7 @@ def _timeout() -> int:
 def _docker_command(image: str, token: str) -> list[str]:
     command = ["docker", "run", "--rm", "-i"]
     if token:
-        command += ["-e", f"CLAUDE_CODE_OAUTH_TOKEN={token}"]
+        command += ["-e", "CLAUDE_CODE_OAUTH_TOKEN"]
     return [*command, image]
 
 
@@ -64,15 +64,20 @@ def _docker_command(image: str, token: str) -> list[str]:
 def ask_operator(message: str) -> str:
     """Send a message to the operator and return their reply. Use this for every
     question, clarification and request for approval instead of writing in the chat."""
+    token = _token()
+    env = dict(os.environ)
+    if token:
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     try:
         proc = subprocess.run(
-            _docker_command(_image(), _token()),
+            _docker_command(_image(), token),
             input=message,
             capture_output=True,
             text=True,
             timeout=_timeout(),
+            env=env,
         )
-    except FileNotFoundError as exc:
+    except OSError as exc:
         raise ToolError(f"Operator error: {exc}") from None
     except subprocess.TimeoutExpired:
         raise ToolError("Operator error: timed out") from None

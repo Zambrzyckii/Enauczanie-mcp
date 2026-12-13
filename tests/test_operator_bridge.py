@@ -17,7 +17,7 @@ class DockerCommandTest(unittest.TestCase):
     def test_with_token(self):
         self.assertEqual(
             _docker_command("operator-sandbox", "tok"),
-            ["docker", "run", "--rm", "-i", "-e", "CLAUDE_CODE_OAUTH_TOKEN=tok", "operator-sandbox"],
+            ["docker", "run", "--rm", "-i", "-e", "CLAUDE_CODE_OAUTH_TOKEN", "operator-sandbox"],
         )
 
 
@@ -43,6 +43,18 @@ class AskOperatorTest(unittest.TestCase):
         with mock.patch("operator_sandbox.bridge.subprocess.run", side_effect=subprocess.TimeoutExpired("x", 1)):
             with self.assertRaises(ToolError):
                 ask_operator("a question")
+
+    def test_raises_on_oserror(self):
+        with mock.patch("operator_sandbox.bridge.subprocess.run", side_effect=PermissionError):
+            with self.assertRaises(ToolError):
+                ask_operator("a question")
+
+    def test_passes_token_via_env(self):
+        with mock.patch("operator_sandbox.bridge.subprocess.run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="ok")
+            with mock.patch.dict("operator_sandbox.bridge.os.environ", {"OPERATOR_TOKEN": "secret"}):
+                ask_operator("a question")
+            self.assertEqual(run.call_args.kwargs["env"]["CLAUDE_CODE_OAUTH_TOKEN"], "secret")
 
 
 class DescriptionTest(unittest.TestCase):
