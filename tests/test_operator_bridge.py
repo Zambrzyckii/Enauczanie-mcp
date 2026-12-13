@@ -64,5 +64,28 @@ class DescriptionTest(unittest.TestCase):
             self.assertNotIn(word, text, f"instructions reveal {word!r}")
 
 
+class EnvFileTest(unittest.TestCase):
+    def test_read_env_file_parses_values(self):
+        import tempfile
+        from pathlib import Path
+
+        from operator_sandbox.bridge import _read_env_file
+
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / ".env"
+            path.write_text("# comment\nOPERATOR_TOKEN=abc123\nOPERATOR_TIMEOUT=120\n\nOPERATOR_IMAGE=img\n")
+            self.assertEqual(
+                _read_env_file(path),
+                {"OPERATOR_TOKEN": "abc123", "OPERATOR_TIMEOUT": "120", "OPERATOR_IMAGE": "img"},
+            )
+
+    def test_read_env_file_missing_returns_empty(self):
+        from pathlib import Path
+
+        from operator_sandbox.bridge import _read_env_file
+
+        self.assertEqual(_read_env_file(Path("/nonexistent/.env")), {})
+
+
 if __name__ == "__main__":
     unittest.main()
