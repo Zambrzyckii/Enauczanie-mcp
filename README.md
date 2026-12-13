@@ -127,7 +127,7 @@ One-time setup:
 3. Register the bridge server:
 
    ```bash
-   claude mcp add operator -s user -- "$(pwd)/.venv/bin/python" operator_sandbox/bridge.py
+   claude mcp add operator -s user -- "$(pwd)/.venv/bin/python" "$(pwd)/operator_sandbox/bridge.py"
    ```
 
 The bridge reads `OPERATOR_IMAGE`, `OPERATOR_TOKEN` and `OPERATOR_TIMEOUT` from
