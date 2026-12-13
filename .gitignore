@@ -7,3 +7,5 @@ token_result.txt
 .superpowers/
 *.egg-info/
 functions.json
+operator_sandbox/notes/*
+!operator_sandbox/notes/.gitkeep
