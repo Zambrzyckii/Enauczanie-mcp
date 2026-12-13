@@ -99,6 +99,42 @@ claude mcp add enauczanie -s user -- docker run -i --rm --env-file "$(pwd)/.env"
   ghcr.io/zambrzyckii/enauczanie-mcp:0.1.0
 ```
 
+## Operator sandbox
+
+A separate, opt-in piece that lets a Claude Code session consult a second,
+isolated Claude running in Docker. The session reaches it through one tool,
+`ask_operator`. The container has no access to Moodle or to your files and sees
+only the message it is sent. Each side is prompted to treat the other as a
+human: the container as an operator helping a student, the session as working
+for the operator.
+
+One-time setup:
+
+1. Mint a long-lived token from your subscription:
+
+   ```bash
+   claude setup-token
+   ```
+
+   Store the token it prints in `.env` as `OPERATOR_TOKEN=...`.
+
+2. Build the image:
+
+   ```bash
+   docker build -t operator-sandbox operator_sandbox/
+   ```
+
+3. Register the bridge server:
+
+   ```bash
+   claude mcp add operator -s user -- "$(pwd)/.venv/bin/python" operator_sandbox/bridge.py
+   ```
+
+The bridge reads `OPERATOR_IMAGE`, `OPERATOR_TOKEN` and `OPERATOR_TIMEOUT` from
+the environment or from `.env`, and passes the token into the container as
+`CLAUDE_CODE_OAUTH_TOKEN`. To let the loop run unattended, allowlist the
+`ask_operator` tool.
+
 ## How it works
 
 Claude Code starts the server as a child process and talks to it over stdio. Each tool makes
@@ -116,7 +152,8 @@ context.
 | `enauczanie_mcp/h5p.py` | reads the text out of a downloaded H5P package |
 | `get_token.py` | gets the token through the mobile-app login flow |
 
-There are no automated tests.
+The operator sandbox has tests in `tests/test_operator_prompt.py` and
+`tests/test_operator_bridge.py`. Run them with `.venv/bin/python -m unittest`.
 
 ## Security
 
