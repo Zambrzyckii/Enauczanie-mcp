@@ -26,6 +26,7 @@ from .formatting import (
 from .forums import summarize_discussion, summarize_forum, summarize_post
 from .grades import summarize_course_grade, summarize_grade_item
 from .h5p import flatten_content, read_package, summarize_h5p_attempt, summarize_h5p_result
+from .messages import summarize_conversation, summarize_message
 from .moodle_client import MoodleApiError, MoodleClient
 from .people import summarize_group, summarize_teacher
 from .quizzes import quiz_deadline, summarize_attempt, summarize_question
@@ -54,7 +55,7 @@ server = MCPServer(
         "submission, grade and feedback. get_grades shows final grades or the grade items of one course. "
         "get_forum_discussions lists announcements (forum type news) and threads, get_discussion_posts the replies. "
         "get_quiz_review shows a finished quiz attempt, get_h5p_content the text of an H5P exercise, get_h5p_attempts the user's own attempts at it and their results. "
-        "get_recent_changes and get_notifications answer what is new, get_calendar lists calendar events, get_my_groups the user's groups and get_course_teachers the teachers of a course. Without ENAUCZANIE_ALLOW_WRITE=1 nothing is "
+        "get_recent_changes and get_notifications answer what is new, get_calendar lists calendar events, get_my_groups the user's groups and get_course_teachers the teachers of a course, get_conversations and get_conversation_messages the user's Moodle messages (read only). Without ENAUCZANIE_ALLOW_WRITE=1 nothing is "
         "ever written to Moodle. With it, tools marked WRITE work like the student's buttons: saving, submitting and "
         "removing assignment submissions, group sign-ups, polls, quizzes (get_quiz_survey, then submit_quiz_survey; "
         "with sequential navigation next_quiz_page answers one page at a time and moves on), "
@@ -291,6 +292,41 @@ def get_course_teachers(course_id: int) -> dict:
     result = {"teachers": [summarize_teacher(c, profiles.get(c["id"], {})) for c in shown]}
     if len(contacts) > MAX_CONTACTS:
         result["omitted"] = len(contacts) - MAX_CONTACTS
+    return result
+
+
+@server.tool()
+@_moodle_tool
+def get_conversations(limit: int = 20) -> dict:
+    """List the user's Moodle message conversations (private chats, groups and notes to self), most recent first,
+    with who they are with, the start of the last message and the unread count. conversation_id feeds
+    get_conversation_messages. Read only: nothing is marked as read."""
+    payload = _client().call("core_message_get_conversations", userid=_userid(), limitnum=clamp(limit, 1, 50))
+    summaries = [summarize_conversation(c, _userid()) for c in payload["conversations"]]
+    return {"conversations": [s for _, s in sorted(summaries, key=lambda x: x[0], reverse=True)]}
+
+
+@server.tool()
+@_moodle_tool
+def get_conversation_messages(conversation_id: int, limit: int = 20) -> dict:
+    """Return the latest messages of one conversation (conversation_id from get_conversations), oldest first, with
+    who wrote each. Read only: nothing is sent and nothing is marked as read."""
+    payload = _client().call(
+        "core_message_get_conversation_messages",
+        currentuserid=_userid(),
+        convid=conversation_id,
+        limitfrom=0,
+        limitnum=clamp(limit, 1, 50),
+        newest=1,
+    )
+    names = {m["id"]: m["fullname"] for m in payload["members"]}
+    newest_first = sorted(payload["messages"], key=lambda m: (m["timecreated"], m["id"]), reverse=True)
+    kept, _, truncated = within_budget(
+        [summarize_message(m, names, _userid()) for m in newest_first], "text", MAX_TEXT_CHARS
+    )
+    result = {"with": [n for user_id, n in names.items() if user_id != _userid()], "messages": kept[::-1]}
+    if truncated:
+        result["truncated"] = True
     return result
 
 

@@ -32,6 +32,8 @@ Tools:
 - People: `get_my_groups` (the groups you belong to, per course) and `get_course_teachers` (the course
   contacts with role and e-mail). Moodle gives students no list of the other participants or of all groups,
   so classmates and group members are not available.
+- Messages: `get_conversations` (your Moodle chats, newest first) and `get_conversation_messages` (the latest
+  messages of one chat). Read only: nothing is sent and nothing is marked as read.
 - Write mode only: `save_assignment_submission`, `submit_assignment`, `remove_submission`,
   `list_group_choices`, `join_group`, `leave_group`, `list_vote_options`, `submit_vote`,
   `get_survey`, `submit_survey`, `get_quiz_survey`, `next_quiz_page`, `submit_quiz_survey`,
