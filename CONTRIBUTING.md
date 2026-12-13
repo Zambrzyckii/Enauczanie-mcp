@@ -4,7 +4,7 @@ This page says how to run the project, how to propose a change and what a pull r
 
 ## Run it locally
 
-Follow [Install](README.md#install), [Token](README.md#token) and [Register in Claude Code](README.md#register-in-claude-code) in the README. With the editable install, a new Claude Code session picks up your changes.
+Follow [Install](docs/setup.md#install), [Token](docs/setup.md#token) and [Register in Claude Code](docs/setup.md#register-in-claude-code) in the setup guide. With the editable install, a new Claude Code session picks up your changes.
 
 ## Propose a change
 
@@ -19,7 +19,7 @@ Follow [Install](README.md#install), [Token](README.md#token) and [Register in C
 - Read tools in `server.py` change nothing. Do not call Moodle functions there that submit, post, start attempts or mark anything as viewed or read.
 - Write tools live only in `writing.py`, which loads only in write mode. A tool that hands in, deletes, sends or frees a spot first describes the change and acts only with `confirm=true`.
 - H5P attempts stay out of the project.
-- Update the README when a tool, a setting or the structure changes.
+- Update the README and the pages in `docs/` when a tool, a setting or the structure changes.
 - Do not paste your token or other people's course data into issues or pull requests.
 
 ## Reporting security issues
