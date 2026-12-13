@@ -24,7 +24,8 @@ Tools:
 - Forums: `get_forum_discussions` (announcements are forums of type `news`),
   `get_discussion_posts`.
 - Exercises: `get_quiz_review` (finished attempts with chosen and correct answers),
-  `get_h5p_content` (text of H5P exercises).
+  `get_h5p_content` (text of H5P exercises), `get_h5p_attempts` (your own attempts at an H5P
+  exercise, with the answers of one attempt next to the correct ones).
 - What is new: `get_recent_changes`, `get_notifications`.
 - Write mode only: `save_assignment_submission`, `submit_assignment`, `remove_submission`,
   `list_group_choices`, `join_group`, `leave_group`, `list_vote_options`, `submit_vote`,

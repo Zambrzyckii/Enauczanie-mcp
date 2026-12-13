@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Write mode, off unless `ENAUCZANIE_ALLOW_WRITE=1` is set, with tools that work like Moodle's buttons for assignment submissions (save, submit, remove), group sign-ups, polls, surveys of type `feedback`, quizzes, attendance self-marking, manual completion and notifications. Tools that hand in, delete, send or free a spot first describe the change and act only with `confirm=true`.
 - `next_quiz_page` answers quizzes with sequential navigation one page at a time, with the page number and the time left.
 
+- `get_h5p_attempts` lists the user's own attempts at an H5P exercise with score, date and duration, and with `attempt` returns that attempt's results question by question, each answer next to the correct one.
+
 ### Changed
 - `get_token.py` keeps the other lines of `.env`, such as `ENAUCZANIE_ALLOW_WRITE`, when it stores a new token.
 
