@@ -16,4 +16,5 @@ fi
 exec claude -p "$message" \
   --append-system-prompt "$context" \
   --model sonnet \
-  --tools "WebSearch,WebFetch"
+  --tools "WebSearch,WebFetch" \
+  --allowedTools "WebSearch,WebFetch"
