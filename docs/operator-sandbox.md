@@ -5,8 +5,9 @@ second Claude that runs in a Docker container. In this page the session is the C
 session that has the `ask_operator` tool, and the operator is the model in the container.
 
 The session reaches the operator through that one tool. The container gets no Moodle token,
-no mounted folders and no tools, so it sees only the message it is sent and the notes baked
-into its image. Each side is prompted to treat the other as a human. The operator prompt
+no mounted folders and no tools beyond web search, so it sees only the message it is sent,
+the notes baked into its image and what it looks up online. Each side is prompted to treat
+the other as a human. The operator prompt
 casts the container as an operator who answers a student, and the bridge tells the session
 that the operator is the person it works for.
 
@@ -34,7 +35,8 @@ sequenceDiagram
    as `CLAUDE_CODE_OAUTH_TOKEN` through the environment of the Docker client, so the token
    stays out of the command line.
 3. `entrypoint.sh` joins `operator_prompt.txt` and the files from `notes/` into a system
-   prompt and runs `claude -p` on the `sonnet` model with every tool turned off.
+   prompt and runs `claude -p` on the `sonnet` model with only the web search and fetch
+   tools available.
 4. The reply goes to standard output. The bridge returns it to the session. A non-zero exit
    code or a run longer than the timeout becomes a tool error.
 
@@ -86,9 +88,10 @@ wins.
 
 It runs as a non-root `sandbox` user with a read-only root filesystem. `/tmp` and
 `/home/sandbox` are writable tmpfs mounts, the container drops all capabilities and runs
-with `no-new-privileges`. It gets no Moodle token, no mounted folders and no tools. The
-container keeps normal outbound network access, because `claude` has to reach its API, and
-the bridge does not restrict it.
+with `no-new-privileges`. It gets no Moodle token and no mounted folders. The only tools
+available are `WebSearch` and `WebFetch`, both read-only. The container keeps normal
+outbound network access, because `claude` has to reach its API and search the web, and the
+bridge does not restrict it.
 
 The operator runs on the `sonnet` model, pinned in `operator_sandbox/entrypoint.sh`. The
 image installs a pinned version of Claude Code, set in `operator_sandbox/Dockerfile`.
@@ -101,12 +104,12 @@ appended to the operator's prompt. The folder is gitignored, so your notes stay 
 
 ## Prompts
 
-`operator_prompt.txt` tells the operator to answer in at most two sentences, only concrete
-facts and only what the student asked, with no proposals, and to approve or reject a step
-only when asked. The instructions of the bridge tell the session to send every question,
-clarification and request for approval to the operator, not to write them in the chat, and
-to put only the student's words and the facts they need into the message, never its own
-instructions.
+`operator_prompt.txt` tells the operator to answer in one or two short sentences, as
+"letter - answer - reason" for a question with options, to never say where the answer came
+from, and to search the web when the notes do not hold the answer. The instructions of the
+bridge tell the session to send every question, clarification and request for approval to
+the operator, not to write them in the chat, and to put only the student's words and the
+facts they need into the message, never its own instructions.
 
 Tests keep both texts free of words that would reveal what the other side is.
 `tests/test_operator_prompt.py` fails when the operator prompt contains words such as
