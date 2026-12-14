@@ -11,13 +11,24 @@ class DockerCommandTest(unittest.TestCase):
     def test_without_token(self):
         self.assertEqual(
             _docker_command("operator-sandbox", ""),
-            ["docker", "run", "--rm", "-i", "operator-sandbox"],
+            [
+                "docker", "run", "--rm", "-i",
+                "--read-only", "--tmpfs", "/tmp:rw,mode=1777", "--tmpfs", "/home/sandbox:rw,mode=1777",
+                "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                "operator-sandbox",
+            ],
         )
 
     def test_with_token(self):
         self.assertEqual(
             _docker_command("operator-sandbox", "tok"),
-            ["docker", "run", "--rm", "-i", "-e", "CLAUDE_CODE_OAUTH_TOKEN", "operator-sandbox"],
+            [
+                "docker", "run", "--rm", "-i",
+                "--read-only", "--tmpfs", "/tmp:rw,mode=1777", "--tmpfs", "/home/sandbox:rw,mode=1777",
+                "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                "-e", "CLAUDE_CODE_OAUTH_TOKEN",
+                "operator-sandbox",
+            ],
         )
 
 
