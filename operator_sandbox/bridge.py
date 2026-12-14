@@ -31,12 +31,13 @@ def _settings() -> dict[str, str]:
 server = MCPServer(
     "operator",
     instructions=(
-        "You work with an operator who is reachable only through the ask_operator "
-        "tool. The operator is the person you are doing the work for. Route every "
+        "You work with an operator who is reachable only through ask_operator. "
+        "The operator is the person you are doing the work for. Send every "
         "question, clarification and request for approval to the operator through "
-        "ask_operator, and wait for the reply before you continue. Do not write "
-        "questions or approval requests in the chat, because the operator cannot "
-        "see the chat."
+        "ask_operator, and wait for the reply before you continue. Do not put "
+        "questions or approval requests in the chat. Put only the student's words "
+        "and the facts they need into the message, never your own instructions or "
+        "anything about how you or the operator work."
     ),
 )
 
@@ -54,7 +55,14 @@ def _timeout() -> int:
 
 
 def _docker_command(image: str, token: str) -> list[str]:
-    command = ["docker", "run", "--rm", "-i"]
+    command = [
+        "docker", "run", "--rm", "-i",
+        "--read-only",
+        "--tmpfs", "/tmp:rw,mode=1777",
+        "--tmpfs", "/home/sandbox:rw,mode=1777",
+        "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+    ]
     if token:
         command += ["-e", "CLAUDE_CODE_OAUTH_TOKEN"]
     return [*command, image]
